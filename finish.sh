@@ -26,6 +26,18 @@ grep -Fx 'BOARD=kickpi-k11c-v12' "$mnt/etc/armbian-release"
 grep -Fx 'OK 6.1.172-vendor-rk35xx' "$mnt/var/lib/k11c/status"
 chroot "$mnt" python3 -c 'import sys;sys.path.insert(0,"/usr/lib/k11c");import bootset;bootset.verify(bootset.B,"6.1.172-vendor-rk35xx")'
 chroot "$mnt" dpkg-query -W > output/packages.txt
+while read -r hash deb; do
+    name=${deb%%_*}
+    version=${deb#*_}
+    version=${version%_arm64.deb}
+    grep -Fx "$name"$'\t'"$version" output/packages.txt
+done < bsp/0.1.0/SHA256SUMS
+test -x "$mnt/usr/sbin/k11c-upgrade"
+test -x "$mnt/usr/sbin/k11c-stock"
+test ! -e "$mnt/var/lib/k11c-upgrade/phase"
+for unit in recover trial; do
+    test -L "$mnt/usr/lib/systemd/system/multi-user.target.wants/k11c-upgrade-$unit.service"
+done
 umount "$mnt"
 losetup -d "$loop"
 trap - EXIT

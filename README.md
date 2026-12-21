@@ -7,7 +7,7 @@
 选择 [K11C V12 image](../../actions/workflows/image.yml) 并手动运行。修改主分支中的板型、制镜脚本或镜像工作流也会构建。另一个 rootfs pilot 仅用于参考环境探测，不包含 K11C 启动链。
 
 1. 原生 ARM64 Runner 从固定的 [Armbian 源码](https://github.com/armbian/build/tree/4af7272ebe86f27c3fb198e25fd9a3dd4285bf5d) 制作 Ubuntu 26.04 KDE Plasma mid 环境。使用独立的 kickpi-k11c-v12 板型、rk35xx 家族与 vendor 分支。
-2. 以 SHA-256 校验 Armbian 官方 26.11.6 三件套，安装 6.1.172-vendor-rk35xx、V12 DTB、Maxio 和 SeekWave DKMS、无线固件、RK809 配置与内核钩子。为避免自动覆盖，测试版暂时 hold 内核三件套。此版本不携带旧系统 115 → 172 升级状态或回退服务。Ubuntu 软件包与 Armbian 用户空间仍可更新。软件源和容器未完全冻结。
+2. 以 SHA-256 校验 Armbian 官方 26.11.6 三件套，安装 6.1.172-vendor-rk35xx、V12 DTB、Maxio 和 SeekWave DKMS、无线固件、RK809 配置与内核钩子。为避免自动覆盖，测试版暂时 hold 内核三件套。采用正式 BSP 0.1.0 的八个原始 ARM64 DEB，校验摘要、包元数据和最终镜像安装版本。包含升级、试启动与回退服务。新装 172 没有本机 115 快照，不能直接回退到 115。Ubuntu 软件包与 Armbian 用户空间仍可更新。软件源和容器未完全冻结。
 3. 检查 GPT、单 ext4 分区、根 UUID、专用 DTB、内核及 initrd。输出 .img.zst、包清单及 SHA256SUMS。Actions 附件保留 7 天。先验证压缩包摘要，解压后再验证 IMG 摘要。可用 Python 及 dissect.extfs 3.15 执行 `python verify-image.py <path.img>`。
 4. [KICKPI 烧录说明](https://doc.kickpi.cn/Products/Rockchip-Image-Installing/RK356x-RK3588-Image-Installation/) 中的 RKDevTool USB 模式需要配套 armbian.cfg 和 MiniLoaderAll_rk3566.bin。Loader 选择 MiniLoader，Image 选择解压的整盘 IMG。烧录将覆盖目标存储。不得向其他硬件版本写入此文件。
 

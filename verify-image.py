@@ -74,6 +74,11 @@ def verify(path):
                 packages[fields["Package"]] = fields
         for name in ["plasma-desktop","kwin-wayland","sddm","k11c-bsp","k11c-audio-policy","pipewire","wireplumber"]:
             check(name in packages, name+" "+packages.get(name,{}).get("Version","missing"))
+        for line in (Path(__file__).parent / 'bsp/0.1.0/SHA256SUMS').read_text().splitlines():
+            name, version, _ = line.split()[1].split('_')
+            check(packages[name]['Version'] == version, name+' '+version)
+        for script in ('upgrade.py', 'trial.py', 'rollback_dkms.py', 'migrate.py'):
+            check(data('usr/lib/k11c/'+script), script)
         for part in ["image","headers","dtb"]:
             name = "linux-"+part+"-vendor-rk35xx"
             check(packages[name]["Version"] == "26.11.6", name+" "+packages[name]["Status"])

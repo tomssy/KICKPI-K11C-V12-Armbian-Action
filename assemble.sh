@@ -1,13 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 (cd vendor && sha256sum -c ../vendor.sha256)
-chmod +x ethernet/maxio/build-module wifi/swt6621s/build-module
 python3 packaging/build.py
 d=framework/userpatches
 mkdir -p "$d"/{config/boards,overlay}
 cp kickpi-k11c-v12.csc "$d/config/boards/"
 cp customize-image.sh "$d/"
-cp vendor/boot/boot.cmd build/bsp-*/*.deb "$d/overlay/"
+cp vendor/boot/boot.cmd bsp/0.1.0/*.deb "$d/overlay/"
 suffix=26.11.6_arm64__6.1.172-Sa0e0-D37c2-Pbe94-Cf644-H4b9b-HK01ba-Vc222-Bb2d8-R448a.deb
 while read -r component folder hash; do
     pkg="linux-$component-vendor-rk35xx"
