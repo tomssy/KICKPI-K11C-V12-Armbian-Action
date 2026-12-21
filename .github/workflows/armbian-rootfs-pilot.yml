@@ -1,6 +1,9 @@
 name: Armbian Resolute ARM64 rootfs pilot
 
 "on":
+  push:
+    branches: [main]
+    paths: ['.github/workflows/armbian-rootfs-pilot.yml']
   workflow_dispatch:
     inputs:
       mode:
@@ -50,7 +53,7 @@ jobs:
             echo '::warning::Below the full image build recommendation. Only the smaller rootfs experiment is supported here.'
           fi
       - name: Fetch only the pinned public framework
-        if: inputs.mode == 'rootfs'
+        if: github.event_name == 'push' || inputs.mode == 'rootfs'
         run: |
           set -euo pipefail
           git init -q -b main framework
@@ -60,7 +63,7 @@ jobs:
           git checkout -q -B main FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$FRAMEWORK"
       - name: Request Armbian desktop rootfs cache
-        if: inputs.mode == 'rootfs'
+        if: github.event_name == 'push' || inputs.mode == 'rootfs'
         working-directory: framework
         run: |
           set -euo pipefail
@@ -69,7 +72,7 @@ jobs:
             BUILD_MINIMAL=no BUILD_DESKTOP=yes DESKTOP_ENVIRONMENT=kde-plasma \
             DESKTOP_TIER=mid KERNEL_CONFIGURE=no
       - name: Check archive and report actual package coverage
-        if: inputs.mode == 'rootfs'
+        if: github.event_name == 'push' || inputs.mode == 'rootfs'
         run: |
           set -euo pipefail
           shopt -s nullglob
