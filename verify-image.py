@@ -48,7 +48,14 @@ def verify(path):
         check(hashlib.sha256(data("boot/dtb-"+kernel+"/"+dt)).hexdigest() ==
               "37145cdca4773fd77524099db5bad83c4966df55663c975cd646e534ae85ffde", "DTB")
         env = data("boot/armbianEnv.txt").decode().splitlines()
-        check("fdtfile="+dt in env, "fdtfile")
+        check([line for line in env if line.startswith("fdtfile=")] == ["fdtfile="+dt], "fdtfile")
+        check(data("usr/lib/k11c/dtb-xq-v1").strip() ==
+              b"../dtb-XQ/rk3566-kickpi-k11c-v12-XQ.dtb", "dtb-xq-v1")
+        check(data("usr/lib/k11c/"+dt.split("/")[-1]) == data("boot/dtb-"+kernel+"/"+dt), "BSP stock DTB")
+        for source, uri in [("ubuntu", "mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports"),
+                            ("armbian", "https://mirrors.cernet.edu.cn/armbian")]:
+            lines = data("etc/apt/sources.list.d/"+source+".sources").decode().splitlines()
+            check("URIs: "+uri in lines, source+" MirrorZ")
         import uuid
         f.seek(start*512+1024+104)
         root_uuid = str(uuid.UUID(bytes=f.read(16)))
@@ -74,7 +81,7 @@ def verify(path):
                 packages[fields["Package"]] = fields
         for name in ["plasma-desktop","kwin-wayland","sddm","k11c-bsp","k11c-audio-policy","pipewire","wireplumber"]:
             check(name in packages, name+" "+packages.get(name,{}).get("Version","missing"))
-        for line in (Path(__file__).parent / 'bsp/0.1.0/SHA256SUMS').read_text().splitlines():
+        for line in (Path(__file__).parent / 'bsp/0.1.1/SHA256SUMS').read_text().splitlines():
             name, version, _ = line.split()[1].split('_')
             check(packages[name]['Version'] == version, name+' '+version)
         for script in ('upgrade.py', 'trial.py', 'rollback_dkms.py', 'migrate.py'):

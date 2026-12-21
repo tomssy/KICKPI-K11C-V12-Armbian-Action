@@ -2,16 +2,16 @@
 
 目标硬件为 RK3566、4 GB RAM、32 GB eMMC。仅适用于 V1.2。测试镜像须在备用板验证冷启动、显示、外设和升级恢复后才可用于生产。
 
-## 生产候选 RC1
+## 生产候选 RC2
 
-固定 Armbian 官方 v26.11 发布分支提交 9785444db509fd962d4588a518bfba08038b840e。使用 BETA=no 和框架默认版本 26.11.0-trunk，保留 Armbian-unofficial 和社区板型。Ubuntu 26.04 Plasma、官方 6.1.172 vendor 内核和 BSP 0.1.0 保持不变。成品 Ubuntu Ports 使用 CERNET MirrorZ 动态列表，Armbian 使用 CERNET 镜像，configng 使用官方 HTTPS stable 源。构建机独立选择下载源。候选镜像未经过实机验收。
+固定 Armbian 官方 v26.11 发布分支提交 9785444db509fd962d4588a518bfba08038b840e。使用 BETA=no 和框架默认版本 26.11.0-trunk，保留 Armbian-unofficial 和社区板型。保留 Ubuntu 26.04 Plasma 和官方 6.1.172 vendor 内核，更新至 BSP 0.1.1 正式版。默认使用 KICKPI K11C V12 原厂 DTB，保留 dtb-xq-v1 接口，产品维护服务另行安装。成品 Ubuntu Ports 使用 CERNET MirrorZ 动态列表，Armbian 使用 CERNET 镜像，configng 使用官方 HTTPS stable 源。构建机独立选择下载源。候选镜像未经过实机验收。
 
 ## GitHub Actions 构建
 
 选择 [K11C V12 stable production candidate](../../actions/workflows/image.yml) 并手动运行。修改主分支中的板型、制镜脚本或镜像工作流也会构建。另一个 rootfs pilot 仅用于参考环境探测，不包含 K11C 启动链。
 
 1. 原生 ARM64 Runner 从固定的 [Armbian 源码](https://github.com/armbian/build/tree/9785444db509fd962d4588a518bfba08038b840e) 制作 Ubuntu 26.04 KDE Plasma mid 环境。使用独立的 kickpi-k11c-v12 板型、rk35xx 家族与 vendor 分支。
-2. 以 SHA-256 校验 Armbian 官方 26.11.6 三件套，安装 6.1.172-vendor-rk35xx、V12 DTB、Maxio 和 SeekWave DKMS、无线固件、RK809 配置与内核钩子。为避免自动覆盖，测试版暂时 hold 内核三件套。采用正式 BSP 0.1.0 的八个原始 ARM64 DEB，校验摘要、包元数据和最终镜像安装版本。包含升级、试启动与回退服务。新装 172 没有本机 115 快照，不能直接回退到 115。Ubuntu 软件包与 Armbian 用户空间仍可更新。软件源和容器未完全冻结。
+2. 以 SHA-256 校验 Armbian 官方 26.11.6 三件套，安装 6.1.172-vendor-rk35xx、V12 DTB、Maxio 和 SeekWave DKMS、无线固件、RK809 配置与内核钩子。为避免自动覆盖，测试版暂时 hold 内核三件套。采用正式 BSP 0.1.1 的八个原始 ARM64 DEB，校验摘要、包元数据和最终镜像安装版本。包含升级、试启动与回退服务。新装 172 没有本机 115 快照，不能直接回退到 115。Ubuntu 软件包与 Armbian 用户空间仍可更新。软件源和容器未完全冻结。
 3. 检查 GPT、单 ext4 分区、根 UUID、专用 DTB、内核及 initrd。输出 .img.zst、包清单及 SHA256SUMS。Actions 附件保留 7 天。先验证压缩包摘要，解压后再验证 IMG 摘要。可用 Python 及 dissect.extfs 3.15 执行 `python verify-image.py <path.img>`。
 4. [KICKPI 烧录说明](https://doc.kickpi.cn/Products/Rockchip-Image-Installing/RK356x-RK3588-Image-Installation/) 中的 RKDevTool USB 模式需要配套 armbian.cfg 和 MiniLoaderAll_rk3566.bin。Loader 选择 MiniLoader，Image 选择解压的整盘 IMG。烧录将覆盖目标存储。不得向其他硬件版本写入此文件。
 

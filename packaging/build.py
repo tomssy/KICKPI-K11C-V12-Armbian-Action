@@ -3,9 +3,9 @@ from pathlib import Path
 import hashlib
 import subprocess
 
-root = Path(__file__).resolve().parents[1] / 'bsp/0.1.0'
+root = Path(__file__).resolve().parents[1] / 'bsp/0.1.1'
 manifest = (root / 'SHA256SUMS').read_bytes()
-if hashlib.sha256(manifest).hexdigest() != '47ec0c513d2caf713a5698a9757e2413bd8f51de9b66797564af23d903793a26':
+if hashlib.sha256(manifest).hexdigest() != 'da9179d3b8184facb29c1cc931d7eadf22e33675080ad1da378a61c4fcad908d':
     raise ValueError('Unexpected BSP manifest')
 for line in manifest.decode().splitlines():
     digest, name = line.split()

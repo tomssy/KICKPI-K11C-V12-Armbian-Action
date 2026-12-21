@@ -3,7 +3,7 @@ name: K11C V12 stable production candidate
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/image.yml', 'assemble.sh', 'customize-image.sh', 'kickpi-k11c-v12.csc', 'finish.sh']
+    paths: ['.github/workflows/image.yml', 'assemble.sh', 'customize-image.sh', 'kickpi-k11c-v12.csc', 'finish.sh', 'bsp/0.1.1/**', 'packaging/build.py']
 permissions:
   contents: read
 concurrency:
@@ -33,7 +33,7 @@ jobs:
         run: sudo bash finish.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: K11C-V12-26.11.0-trunk-Plasma-BSP-0.1.0-RC1
+          name: K11C-V12-26.11.0-trunk-Plasma-BSP-0.1.1-RC2
           path: output/
           compression-level: 0
           retention-days: 7

@@ -4,7 +4,7 @@ shopt -s nullglob
 files=(framework/output/images/*.img)
 (( ${#files[@]} == 1 ))
 mkdir output
-img=output/K11C-V12-26.11.0-trunk-Resolute-Plasma-6.1.172-BSP-0.1.0-RC1.img
+img=output/K11C-V12-26.11.0-trunk-Resolute-Plasma-6.1.172-BSP-0.1.1-RC2.img
 mv "${files[0]}" "$img"
 sgdisk -v "$img"
 sfdisk -J "$img" | python3 -c 'import sys,json
@@ -39,7 +39,11 @@ while read -r hash deb; do
     version=${deb#*_}
     version=${version%_arm64.deb}
     grep -Fx "$name"$'\t'"$version" output/packages.txt
-done < bsp/0.1.0/SHA256SUMS
+done < bsp/0.1.1/SHA256SUMS
+grep -Fx '../dtb-XQ/rk3566-kickpi-k11c-v12-XQ.dtb' "$mnt/usr/lib/k11c/dtb-xq-v1"
+grep -Fx 'fdtfile=rockchip/rk3566-kickpi-k11c-v12.dtb' "$mnt/boot/armbianEnv.txt"
+grep -Fx 'URIs: mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports' "$mnt/etc/apt/sources.list.d/ubuntu.sources"
+grep -Fx 'URIs: https://mirrors.cernet.edu.cn/armbian' "$mnt/etc/apt/sources.list.d/armbian.sources"
 test -x "$mnt/usr/sbin/k11c-upgrade"
 test -x "$mnt/usr/sbin/k11c-stock"
 test ! -e "$mnt/var/lib/k11c-upgrade/phase"
