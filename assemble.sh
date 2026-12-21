@@ -21,6 +21,6 @@ dtb linux-dtb-vendor-rk35xx 1f3473fcc236a214687e5c730811f8a64ef582e1c2b4585c63b6
 headers linux-headers-vendor-rk35xx 0e77f95fef225c3ef08acb3d5093dd92d7c43aa23a5a371d736904190a95d580
 KERNEL
 cd framework
-./compile.sh build BOARD=kickpi-k11c-v12 BRANCH=vendor RELEASE=resolute BETA=no REVISION=26.11.6 VENDOR=Armbian-unofficial \
+./compile.sh build BOARD=kickpi-k11c-v12 BRANCH=vendor RELEASE=resolute BETA=no VENDOR=Armbian-unofficial \
   BUILD_MINIMAL=no BUILD_DESKTOP=yes DESKTOP_ENVIRONMENT=kde-plasma DESKTOP_TIER=mid \
   KERNEL_CONFIGURE=no COMPRESS_OUTPUTIMAGE=sha ROOTFS_TYPE=ext4

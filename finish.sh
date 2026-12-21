@@ -4,7 +4,7 @@ shopt -s nullglob
 files=(framework/output/images/*.img)
 (( ${#files[@]} == 1 ))
 mkdir output
-img=output/K11C-V12-26.11.6-Resolute-Plasma-6.1.172-BSP-0.1.0-RC1.img
+img=output/K11C-V12-26.11.0-trunk-Resolute-Plasma-6.1.172-BSP-0.1.0-RC1.img
 mv "${files[0]}" "$img"
 sgdisk -v "$img"
 sfdisk -J "$img" | python3 -c 'import sys,json

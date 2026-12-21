@@ -4,7 +4,7 @@
 
 ## 生产候选 RC1
 
-固定 Armbian 官方 v26.11 发布分支提交 9785444db509fd962d4588a518bfba08038b840e。使用 BETA=no 和 REVISION=26.11.6，保留 Armbian-unofficial 和社区板型。Ubuntu 26.04 Plasma、官方 6.1.172 vendor 内核和 BSP 0.1.0 保持不变。成品 Ubuntu Ports 使用 CERNET MirrorZ 动态列表，Armbian 使用 CERNET 镜像，configng 使用官方 HTTPS stable 源。构建机独立选择下载源。候选镜像未经过实机验收。
+固定 Armbian 官方 v26.11 发布分支提交 9785444db509fd962d4588a518bfba08038b840e。使用 BETA=no 和框架默认版本 26.11.0-trunk，保留 Armbian-unofficial 和社区板型。Ubuntu 26.04 Plasma、官方 6.1.172 vendor 内核和 BSP 0.1.0 保持不变。成品 Ubuntu Ports 使用 CERNET MirrorZ 动态列表，Armbian 使用 CERNET 镜像，configng 使用官方 HTTPS stable 源。构建机独立选择下载源。候选镜像未经过实机验收。
 
 ## GitHub Actions 构建
 
