@@ -22,6 +22,8 @@ test -s "/boot/vmlinuz-$k"
 test -d "/boot/dtb-$k"
 ln -sfn "vmlinuz-$k" /boot/Image
 ln -sfn "dtb-$k" /boot/dtb
+# No systemd-tmpfiles in this chroot. BSP 0.1.1 locks boot image updates here.
+mkdir -p /run/lock
 apt-get install -y --no-install-recommends ./k11c-*.deb
 /usr/lib/k11c/check
 grep -Fx "OK $k" /var/lib/k11c/status
