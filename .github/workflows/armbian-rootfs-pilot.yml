@@ -1,0 +1,125 @@
+name: Armbian Resolute ARM64 rootfs pilot
+
+"on":
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Runner probe or Armbian userspace cache (no flashable image)
+        type: choice
+        options: [probe, rootfs]
+        default: probe
+        required: true
+      save_cache:
+        description: Upload compressed rootfs as a one-day artifact (storage may be billed)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: armbian-resolute-pilot
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: bash
+    env:
+      FRAMEWORK: 4af7272ebe86f27c3fb198e25fd9a3dd4285bf5d
+    steps:
+      - name: Inspect hosted runner
+        run: |
+          set -euo pipefail
+          docker info --format '{{.ServerVersion}}'
+          root=$(docker info --format '{{.DockerRootDir}}')
+          sudo -n losetup -f
+          {
+            echo '### ARM64 userspace pilot'
+            echo '~~~'
+            uname -m
+            nproc
+            free -h
+            sudo -n df -h . "$root"
+            echo '~~~'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          free_bytes=$(sudo -n df -B1 --output=avail . "$root" | tail -n +2 | sort -n | head -1)
+          if (( free_bytes < 50 * 1024**3 )); then
+            echo '::warning::Below the full image build recommendation. Only the smaller rootfs experiment is supported here.'
+          fi
+      - name: Fetch only the pinned public framework
+        if: inputs.mode == 'rootfs'
+        run: |
+          set -euo pipefail
+          git init -q -b main framework
+          cd framework
+          git remote add origin https://github.com/armbian/build.git
+          git fetch --no-tags --depth=1 origin "$FRAMEWORK"
+          git checkout -q -B main FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$FRAMEWORK"
+      - name: Request Armbian desktop rootfs cache
+        if: inputs.mode == 'rootfs'
+        working-directory: framework
+        run: |
+          set -euo pipefail
+          # Rock 5C selects ARM64 for the reference cache only. Never build a disk here.
+          ./compile.sh rootfs BOARD=rock-5c BRANCH=vendor RELEASE=resolute \
+            BUILD_MINIMAL=no BUILD_DESKTOP=yes DESKTOP_ENVIRONMENT=kde-plasma \
+            DESKTOP_TIER=mid KERNEL_CONFIGURE=no
+      - name: Check archive and report actual package coverage
+        if: inputs.mode == 'rootfs'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=(framework/cache/rootfs/*.tar.zst)
+          if (( ${#archives[@]} != 1 )); then
+            echo "::error::Expected one rootfs archive, found ${#archives[@]}"
+            exit 1
+          fi
+          mkdir result
+          mv -- "${archives[0]}" result/
+          cd result
+          printf 'armbian/build %s\n' "$FRAMEWORK" > framework.txt
+          sha256sum -- *.tar.zst > SHA256SUMS
+          cat > "$RUNNER_TEMP/inspect-rootfs.py" <<'PY'
+          import sys, tarfile
+          packages = {}
+          release = {}
+          with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as archive:
+              for entry in archive:
+                  name = entry.name.removeprefix("./")
+                  if not entry.isfile() or name not in {"var/lib/dpkg/status", "usr/lib/os-release", "etc/os-release"}:
+                      continue
+                  data = archive.extractfile(entry).read().decode()
+                  if name.endswith("os-release"):
+                      release.update(line.split("=", 1) for line in data.splitlines() if "=" in line)
+                  else:
+                      for block in data.split("\n\n"):
+                          fields = dict(line.split(": ", 1) for line in block.splitlines() if ": " in line and not line.startswith(" "))
+                          if fields.get("Status") == "install ok installed":
+                              packages[fields["Package"]] = fields
+          if release.get("VERSION_CODENAME", "").strip('"') != "resolute" or packages.get("dpkg", {}).get("Architecture") != "arm64":
+              sys.exit("Expected Ubuntu Resolute arm64 rootfs")
+          print("### Resolute arm64 cache contents")
+          for pkg in ("plasma-desktop", "kwin-wayland", "sddm", "pipewire", "wireplumber"):
+              print("-", pkg, packages.get(pkg, {}).get("Version", "absent from cache"))
+          if not all(pkg in packages for pkg in ("plasma-desktop", "kwin-wayland", "sddm")):
+              print("::warning::Desktop incomplete in cache. Check the later desktop installation stage.")
+          PY
+          zstd -dc -- *.tar.zst | python3 "$RUNNER_TEMP/inspect-rootfs.py" | tee packages.txt >> "$GITHUB_STEP_SUMMARY"
+          cat packages.txt
+          du -h *.tar.zst
+      - name: Save reference cache only
+        if: inputs.mode == 'rootfs' && inputs.save_cache
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: resolute-arm64-reference-cache
+          path: result/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - name: Record final disk use
+        if: always()
+        run: df -h .
