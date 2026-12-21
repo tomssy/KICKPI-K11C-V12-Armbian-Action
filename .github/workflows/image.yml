@@ -1,0 +1,40 @@
+name: K11C V12 image
+"on":
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/image.yml', 'assemble.sh', 'customize-image.sh', 'kickpi-k11c-v12.csc', 'finish.sh']
+permissions:
+  contents: read
+concurrency:
+  group: image-v12
+  cancel-in-progress: true
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 250
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Fetch Armbian
+        run: |
+          df -h .
+          sudo apt-get update -qq
+          sudo apt-get install -y dpkg-dev gdisk zstd
+          git init -q -b main framework
+          cd framework
+          git remote add origin https://github.com/armbian/build.git
+          git fetch --no-tags --depth=1 origin 4af7272ebe86f27c3fb198e25fd9a3dd4285bf5d
+          git checkout -q -B main FETCH_HEAD
+      - name: Build Resolute Plasma and V12 drivers
+        run: bash assemble.sh
+      - name: Install factory bootloader and verify
+        run: sudo bash finish.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: K11C-V12-Resolute-Plasma-test
+          path: output/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

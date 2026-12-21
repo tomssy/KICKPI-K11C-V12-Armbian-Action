@@ -1,0 +1,15 @@
+#!/bin/sh
+# Header postinst on 25.11.2 without pahole can drop the BTF fields
+# from struct module. Restore the layout only for this module build.
+set -eu
+h=$1
+src=$2
+k=$3
+set -- make -C "$h" M="$src"
+cfg=/boot/config-$k
+if [ -s "$cfg" ] && grep -qx CONFIG_DEBUG_INFO_BTF_MODULES=y "$cfg" &&
+   ! grep -qx '#define CONFIG_DEBUG_INFO_BTF_MODULES 1' "$h/include/generated/autoconf.h"; then
+    echo "Using target CONFIG_DEBUG_INFO_BTF_MODULES layout for $k"
+    set -- "$@" 'KCPPFLAGS=-DCONFIG_DEBUG_INFO_BTF=1 -DCONFIG_DEBUG_INFO_BTF_MODULES=1'
+fi
+"$@" CONFIG_SEEKWAVE_BSP_DRIVERS=m CONFIG_SKW_NO_CONFIG=y CONFIG_SKW_SDIOHAL=m CONFIG_SKW_USB=n CONFIG_WLAN_VENDOR_SWT6621S=m CONFIG_SKW_BT=m CONFIG_SWT6621S_LOG_DEBUG=y modules

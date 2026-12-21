@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    *-vendor-rk35xx) ;;
+    *) exit 0 ;;
+esac
+if [ -n "${DPKG_MAINTSCRIPT_PACKAGE:-}" ]; then
+    dpkg-trigger --no-await k11c-bsp-check
+else
+    /usr/lib/k11c/check
+fi

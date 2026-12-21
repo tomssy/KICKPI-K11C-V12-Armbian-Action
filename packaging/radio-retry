@@ -1,0 +1,40 @@
+#!/bin/bash
+# One retry after a failed first firmware download, never for a live radio.
+set -euo pipefail
+cd /
+grep -qx BOARD=kickpi-k11c-v12 /etc/armbian-release || exit 0
+dev=/sys/bus/sdio/devices/mmc2:0001:1
+flag=/sys/module/skw_sdio_lite/parameters/first_cp_timeout
+[[ -r $flag && $(<"$flag") == Y ]] || exit 0
+grep -qx SDIO_ID=1FFE:6621 "$dev/uevent"
+grep -qx DRIVER=skw_sdio "$dev/uevent"
+[[ ! -e /sys/class/net/wlan0 && ! -e /sys/class/bluetooth/hci0 ]] || exit 0
+sha256sum --quiet -c /usr/lib/k11c/firmware.sha256
+mods=(skwbt swt6621s_wifi skw_sdio_lite)
+for m in "${mods[@]}"; do
+    [[ -d /sys/module/$m ]] || continue
+    [[ $(cat /sys/module/"$m"/refcnt) == 0 ]] || exit 0
+    [[ -s /sys/module/$m/srcversion && $(cat /sys/module/"$m"/srcversion) == "$(modinfo -F srcversion "$m")" ]]
+done
+mkdir /run/k11c-radio-retried || exit 0
+echo 'First CP timeout. Retrying K11C SDIO once.'
+# Try to restore all three even if a module becomes busy during removal.
+restore(){
+    modprobe skw_sdio_lite && modprobe swt6621s_wifi && modprobe skwbt
+}
+trap restore EXIT
+for m in "${mods[@]}"; do
+    if [[ -d /sys/module/$m ]]; then rmmod "$m"; fi
+done
+sleep 2
+trap - EXIT
+restore
+for i in {1..10}; do
+    if [[ -d /sys/class/net/wlan0 && -d /sys/class/bluetooth/hci0 && $(<"$flag") == N ]]; then
+        echo 'K11C radio recovered'
+        exit 0
+    fi
+    sleep 1
+done
+echo 'K11C radio still unavailable after one retry' >&2
+exit 1

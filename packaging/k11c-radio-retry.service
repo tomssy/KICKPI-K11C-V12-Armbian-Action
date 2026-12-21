@@ -1,0 +1,9 @@
+[Unit]
+Description=Retry K11C wireless firmware once on initial CP timeout
+After=systemd-modules-load.service
+ConditionPathExists=/sys/module/skw_sdio_lite/parameters/first_cp_timeout
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/k11c/radio-retry
+TimeoutStartSec=60s

@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+die(){ echo "K11C DTB: $*" >&2; exit 1; }
+grep -qx 'BOARD=kickpi-k11c-v12' /etc/armbian-release || die 'unexpected board'
+f=rk3566-kickpi-k11c-v12.dtb
+cd /
+source_dtb=/usr/lib/k11c/$f
+sha256sum --quiet -c /usr/lib/k11c/dtb.sha256
+env=/boot/armbianEnv.txt
+[[ -f $env && ! -L $env ]] || die "missing regular $env"
+dir=$(realpath -e /boot/dtb)
+[[ $dir == /boot/dtb || $dir =~ ^/boot/dtb-6\.1\.[0-9]+-vendor-rk35xx$ ]] || die "unsupported DTB directory $dir"
+[[ $(realpath -e "$dir/rockchip") == "$dir/rockchip" ]] || die 'invalid rockchip directory'
+dst="$dir/rockchip/$f"
+tmp=
+trap 'if [[ -n $tmp ]]; then rm -f -- "$tmp"; fi' EXIT
+if ! cmp -s "$source_dtb" "$dst"; then
+    tmp=$(mktemp "$dir/rockchip/.k11c.XXXXXX")
+    cp "$source_dtb" "$tmp"
+    chmod 644 "$tmp"
+    mv -fT "$tmp" "$dst"
+    tmp=
+fi
+if [[ $(grep -c '^fdtfile=' "$env" || true) != 1 ]] || ! grep -Fxq "fdtfile=rockchip/$f" "$env"; then
+    mkdir -p /var/lib/k11c
+    [[ -e /var/lib/k11c/armbianEnv.before ]] || cp "$env" /var/lib/k11c/armbianEnv.before
+    tmp=$(mktemp /boot/.k11c-env.XXXXXX)
+    awk '!/^fdtfile=/' "$env" >"$tmp"
+    echo "fdtfile=rockchip/$f" >>"$tmp"
+    chmod --reference="$env" "$tmp"
+    mv -fT "$tmp" "$env"
+    tmp=
+fi
+cmp "$source_dtb" "$dst"
+echo "K11C DTB verified: $dst"

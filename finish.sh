@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+shopt -s nullglob
+files=(framework/output/images/*.img)
+(( ${#files[@]} == 1 ))
+mkdir output
+img=output/K11C-V12-Resolute-Plasma-6.1.172-test.img
+mv "${files[0]}" "$img"
+sgdisk -v "$img"
+sfdisk -J "$img" | python3 -c 'import sys,json
+p=json.load(sys.stdin)["partitiontable"]
+assert p["label"]=="gpt" and p["sectorsize"]==512 and len(p["partitions"])==1 and p["partitions"][0]["start"]==32768'
+loader=vendor/u-boot-rockchip.bin
+echo "377762957c75eb4ee1c11d06cafff8bf7fa29206ef16973d29e7fd6d2c7c228e  $loader" | sha256sum -c -
+dd if="$loader" of="$img" bs=32768 seek=1 conv=notrunc,fsync
+cmp -n 9540608 -i 0:32768 "$loader" "$img"
+loop=$(losetup -fP --show "$img")
+mnt=$(mktemp -d)
+trap 'mountpoint -q "$mnt" && umount "$mnt"; losetup -d "$loop"' EXIT
+udevadm settle
+dev=${loop}p1
+e2fsck -fn "$dev"
+mount -o ro,noload "$dev" "$mnt"
+grep -Fx "rootdev=UUID=$(blkid -s UUID -o value "$dev")" "$mnt/boot/armbianEnv.txt"
+grep -Fx 'BOARD=kickpi-k11c-v12' "$mnt/etc/armbian-release"
+grep -Fx 'OK 6.1.172-vendor-rk35xx' "$mnt/var/lib/k11c/status"
+chroot "$mnt" python3 -c 'import sys;sys.path.insert(0,"/usr/lib/k11c");import bootset;bootset.verify(bootset.B,"6.1.172-vendor-rk35xx")'
+chroot "$mnt" dpkg-query -W > output/packages.txt
+umount "$mnt"
+losetup -d "$loop"
+trap - EXIT
+cd output
+sha256sum *.img > SHA256SUMS
+zstd -T4 -5 --rm *.img
+zstd -t *.zst
+sha256sum *.zst packages.txt >> SHA256SUMS

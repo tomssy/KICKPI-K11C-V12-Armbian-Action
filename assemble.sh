@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+(cd vendor && sha256sum -c ../vendor.sha256)
+chmod +x ethernet/maxio/build-module wifi/swt6621s/build-module
+python3 packaging/build.py
+d=framework/userpatches
+mkdir -p "$d"/{config/boards,overlay}
+cp kickpi-k11c-v12.csc "$d/config/boards/"
+cp customize-image.sh "$d/"
+cp vendor/boot/boot.cmd build/bsp-*/*.deb "$d/overlay/"
+suffix=26.11.6_arm64__6.1.172-Sa0e0-D37c2-Pbe94-Cf644-H4b9b-HK01ba-Vc222-Bb2d8-R448a.deb
+while read -r component folder hash; do
+    pkg="linux-$component-vendor-rk35xx"
+    target="$d/overlay/$pkg.deb"
+    for mirror in https://apt.armbian.com https://mirrors.dotsrc.org/armbian-apt https://mirrors.tuna.tsinghua.edu.cn/armbian; do
+        if curl -fLsS --connect-timeout 15 --max-time 120 --retry 1 "$mirror/pool/main/l/$folder/${pkg}_$suffix" -o "$target" && echo "$hash  $target" | sha256sum -c -; then break; fi
+    done
+    echo "$hash  $target" | sha256sum -c -
+done <<'KERNEL'
+image linux-6.1.172 16685f82f1e8597db8945e63a41f577d52d5db2a6a7d8f4530536739dc2690a2
+dtb linux-dtb-vendor-rk35xx 1f3473fcc236a214687e5c730811f8a64ef582e1c2b4585c63b636a2219afd09
+headers linux-headers-vendor-rk35xx 0e77f95fef225c3ef08acb3d5093dd92d7c43aa23a5a371d736904190a95d580
+KERNEL
+cd framework
+./compile.sh build BOARD=kickpi-k11c-v12 BRANCH=vendor RELEASE=resolute \
+  BUILD_MINIMAL=no BUILD_DESKTOP=yes DESKTOP_ENVIRONMENT=kde-plasma DESKTOP_TIER=mid \
+  KERNEL_CONFIGURE=no COMPRESS_OUTPUTIMAGE=sha ROOTFS_TYPE=ext4

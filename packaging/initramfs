@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+case "$1" in prereqs) exit 0;; esac
+case "$version" in 6.1.*-vendor-rk35xx) ;; *) exit 0;; esac
+. /usr/share/initramfs-tools/hook-functions
+if modinfo -k "$version" maxio >/dev/null 2>&1; then
+    force_load maxio
+fi

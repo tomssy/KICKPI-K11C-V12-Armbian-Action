@@ -1,0 +1,41 @@
+#!/bin/bash
+set -euo pipefail
+export LC_ALL=C
+state=/var/lib/k11c
+mkdir -p "$state"
+exec 9>"$state/lock"
+flock -x 9
+echo 'INCOMPLETE - do not reboot' >"$state/status"
+trap 'echo "K11C BSP failed: do not reboot; fix errors and run dpkg --configure -a" >&2' ERR
+/usr/lib/k11c/deploy-dtb
+die(){ echo "K11C BSP: $*; do not reboot" >&2; exit 1; }
+image=$(realpath -e /boot/Image)
+k=${image##*/vmlinuz-}
+[[ $k =~ ^6\.1\.[0-9]+-vendor-rk35xx$ ]] || die "unsupported Image $image"
+dtb=$(realpath -e /boot/dtb)
+[[ $dtb == /boot/dtb || $dtb == "/boot/dtb-$k" ]] || die "Image / DTB mismatch $k $dtb"
+h=/lib/modules/$k/build
+[[ -s $h/Module.symvers ]] && grep -Fxq "#define UTS_RELEASE \"$k\"" "$h/include/generated/utsrelease.h" || die "missing or mismatched headers $k"
+cd /
+sha256sum --quiet -c /usr/lib/k11c/firmware.sha256
+sha256sum --quiet -c /usr/lib/k11c/audio.sha256
+for spec in k11c-maxio/1.8.1.1-k11c2 k11c-swt6621s/2026.10.27-k11c2; do
+    if ! dkms status "$spec" -k "$k" | grep -Fq ': installed'; then
+        dkms install "$spec" -k "$k" -j 4
+    fi
+done
+depmod -a "$k"
+for mod in maxio skw_sdio_lite swt6621s_wifi skwbt; do
+    path=$(modinfo -k "$k" -n "$mod")
+    [[ $path == */updates/dkms/"$mod".ko* ]] || die "unexpected $mod path $path"
+    [[ $(modinfo -F vermagic "$path") == "$k "*aarch64* ]] || die "bad vermagic $path"
+    modprobe --show-modversions "$path" | awk 'NR==FNR {crc[$2]=$1;next}
+        {if(crc[$2]!=$1){print "bad CRC", $2;bad=1} n++}
+        END{exit (bad || !n)}' "$h/Module.symvers" -
+    /usr/lib/k11c/check-module-layout "$path" "$(modinfo -k "$k" -n zram)"
+    echo "verified $k $mod"
+done
+modprobe -S "$k" -D skwbt | awk '$1=="insmod" && $3=="firmware_dir=k11c-v12" {sub(/^.*\//,"",$2); sub(/\.ko$/,"",$2); print $2}' | diff - /etc/modules-load.d/k11c-swt6621s.conf
+modprobe -S "$k" -D mdio:01111011011101000100010000010001 | grep -F /maxio.ko
+/usr/lib/k11c/bootset.py "$k"
+echo "OK $k" >"$state/status"

@@ -1,0 +1,15 @@
+#!/bin/bash
+# An exact vermagic and matching symbol CRCs do not check struct module.
+set -euo pipefail
+export LC_ALL=C
+layout(){
+    readelf -SW "$1" | awk '/\.gnu.linkonce.this_module +PROGBITS/ {print $(NF-5)}'
+    readelf -rW "$1" | awk '/Relocation section/ {section=($0 ~ /rela.gnu.linkonce.this_module/)} section && /R_AARCH64_ABS64 .* (init_module|cleanup_module) \+/ {print $1,$5}' | sort
+}
+actual=$(layout "$1")
+expected=$(layout "$2")
+[[ $(wc -l <<<"$actual") == 3 && $actual == "$expected" ]] || {
+    printf 'Incompatible module layout\n%s\nExpected\n%s\n' "$actual" "$expected" >&2
+    exit 1
+}
+printf 'Verified module layout against %s\n%s\n' "$2" "$actual"
