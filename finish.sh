@@ -4,7 +4,7 @@ shopt -s nullglob
 files=(framework/output/images/*.img)
 (( ${#files[@]} == 1 ))
 mkdir output
-img=output/K11C-V12-Resolute-Plasma-6.1.172-test.img
+img=output/K11C-V12-26.11.6-Resolute-Plasma-6.1.172-BSP-0.1.0-RC1.img
 mv "${files[0]}" "$img"
 sgdisk -v "$img"
 sfdisk -J "$img" | python3 -c 'import sys,json
@@ -19,6 +19,14 @@ mnt=$(mktemp -d)
 trap 'mountpoint -q "$mnt" && umount "$mnt"; losetup -d "$loop"' EXIT
 udevadm settle
 dev=${loop}p1
+# The framework rewrites sources after customize-image.sh. Set device mirrors
+# on the final rootfs while keeping the runner's own mirrors unchanged.
+mount "$dev" "$mnt"
+sources="$mnt/etc/apt/sources.list.d"
+sed -i 's|^URIs:.*|URIs: mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports|' "$sources/ubuntu.sources"
+sed -i 's|^URIs:.*|URIs: https://mirrors.cernet.edu.cn/armbian|' "$sources/armbian.sources"
+sed -i 's|http://github.armbian.com/configng|https://github.armbian.com/configng|g' "$sources"/armbian*.sources
+umount "$mnt"
 e2fsck -fn "$dev"
 mount -o ro,noload "$dev" "$mnt"
 grep -Fx "rootdev=UUID=$(blkid -s UUID -o value "$dev")" "$mnt/boot/armbianEnv.txt"
