@@ -4,7 +4,9 @@ shopt -s nullglob
 files=(framework/output/images/*.img)
 (( ${#files[@]} == 1 ))
 mkdir output
-img=output/K11C-V12-26.11.0-trunk-Resolute-Plasma-6.1.172-BSP-0.1.1-RC2.img
+python3 -B bsp_profile.py "${1:-display-opp}" >output/profile.txt
+source output/profile.txt
+img=output/K11C-V12-26.11.0-trunk-Resolute-Plasma-6.1.172-BSP-${BSP_VERSION}-${DTB_PROFILE}.img
 mv "${files[0]}" "$img"
 sgdisk -v "$img"
 sfdisk -J "$img" | python3 -c 'import sys,json
@@ -39,7 +41,13 @@ while read -r hash deb; do
     version=${deb#*_}
     version=${version%_arm64.deb}
     grep -Fx "$name"$'\t'"$version" output/packages.txt
-done < bsp/0.1.1/SHA256SUMS
+done < "bsp/$BSP_VERSION/SHA256SUMS"
+f=rk3566-kickpi-k11c-v12.dtb
+echo "$DTB_SHA256  $mnt/boot/dtb-6.1.172-vendor-rk35xx/rockchip/$f" | sha256sum -c -
+echo "$DTB_SHA256  $mnt/usr/lib/k11c/$f" | sha256sum -c -
+if [[ $DTB_PROFILE == display-opp ]]; then
+    echo "$FACTORY_SHA256  $mnt/usr/lib/k11c/factory/$f" | sha256sum -c -
+fi
 grep -Fx '../dtb-XQ/rk3566-kickpi-k11c-v12-XQ.dtb' "$mnt/usr/lib/k11c/dtb-xq-v1"
 grep -Fx 'fdtfile=rockchip/rk3566-kickpi-k11c-v12.dtb' "$mnt/boot/armbianEnv.txt"
 grep -Fx 'URIs: mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports' "$mnt/etc/apt/sources.list.d/ubuntu.sources"
@@ -57,4 +65,4 @@ cd output
 sha256sum *.img > SHA256SUMS
 zstd -T4 -5 --rm *.img
 zstd -t *.zst
-sha256sum *.zst packages.txt >> SHA256SUMS
+sha256sum *.zst packages.txt profile.txt >> SHA256SUMS

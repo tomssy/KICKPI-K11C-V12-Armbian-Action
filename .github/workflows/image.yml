@@ -1,9 +1,16 @@
 name: K11C V12 stable production candidate
 "on":
   workflow_dispatch:
+    inputs:
+      dtb:
+        description: V12 board DTB and matching BSP
+        type: choice
+        required: true
+        default: display-opp
+        options: [display-opp, factory]
   push:
     branches: [main]
-    paths: ['.github/workflows/image.yml', 'assemble.sh', 'customize-image.sh', 'kickpi-k11c-v12.csc', 'finish.sh', 'bsp/0.1.1/**', 'packaging/build.py']
+    paths: ['.github/workflows/image.yml', 'assemble.sh', 'customize-image.sh', 'kickpi-k11c-v12.csc', 'finish.sh', 'bsp/**', 'bsp_profile.py', 'packaging/build.py']
 permissions:
   contents: read
 concurrency:
@@ -12,11 +19,16 @@ concurrency:
 jobs:
   image:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 250
+    timeout-minutes: 330
+    env:
+      DTB_PROFILE: ${{ inputs.dtb || 'display-opp' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Select verified BSP
+        id: board
+        run: python3 -B bsp_profile.py "$DTB_PROFILE" >> "$GITHUB_OUTPUT"
       - name: Fetch Armbian
         run: |
           df -h .
@@ -28,12 +40,12 @@ jobs:
           git fetch --no-tags --depth=1 origin 9785444db509fd962d4588a518bfba08038b840e
           git checkout -q -B v26.11 FETCH_HEAD
       - name: Build Resolute Plasma and V12 drivers
-        run: bash assemble.sh
+        run: bash assemble.sh "$DTB_PROFILE"
       - name: Install factory bootloader and verify
-        run: sudo bash finish.sh
+        run: sudo bash finish.sh "$DTB_PROFILE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: K11C-V12-26.11.0-trunk-Plasma-BSP-0.1.1-RC2
+          name: K11C-V12-26.11.0-trunk-Plasma-BSP-${{ steps.board.outputs.BSP_VERSION }}-${{ env.DTB_PROFILE }}
           path: output/
           compression-level: 0
           retention-days: 7

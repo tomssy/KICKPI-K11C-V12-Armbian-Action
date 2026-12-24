@@ -4,6 +4,7 @@ import struct
 import sys
 import zlib
 from pathlib import Path
+from bsp_profile import FACTORY, profile
 from dissect.extfs import ExtFS
 from dissect.util.stream import RangeStream
 
@@ -12,7 +13,8 @@ def check(ok, name):
         raise ValueError(name)
     print('PASS', name)
 
-def verify(path):
+def verify(path, choice):
+    _, expected_dtb, files = profile(choice)
     length = path.stat().st_size
     check(length % 512 == 0 and 0 < length < 30 * 1024**3, "raw image length")
     last = length // 512 - 1
@@ -46,7 +48,10 @@ def verify(path):
               "64c351e3c700503a5a841bdea282183039c6cebc2679a49009c2b1275eab0631", "kernel")
         dt = 'rockchip/rk3566-kickpi-k11c-v12.dtb'
         check(hashlib.sha256(data("boot/dtb-"+kernel+"/"+dt)).hexdigest() ==
-              "37145cdca4773fd77524099db5bad83c4966df55663c975cd646e534ae85ffde", "DTB")
+              expected_dtb, "DTB")
+        if choice == 'display-opp':
+            check(hashlib.sha256(data("usr/lib/k11c/factory/"+dt.split("/")[-1])).hexdigest() ==
+                  FACTORY, "factory fallback")
         env = data("boot/armbianEnv.txt").decode().splitlines()
         check([line for line in env if line.startswith("fdtfile=")] == ["fdtfile="+dt], "fdtfile")
         check(data("usr/lib/k11c/dtb-xq-v1").strip() ==
@@ -81,8 +86,8 @@ def verify(path):
                 packages[fields["Package"]] = fields
         for name in ["plasma-desktop","kwin-wayland","sddm","k11c-bsp","k11c-audio-policy","pipewire","wireplumber"]:
             check(name in packages, name+" "+packages.get(name,{}).get("Version","missing"))
-        for line in (Path(__file__).parent / 'bsp/0.1.1/SHA256SUMS').read_text().splitlines():
-            name, version, _ = line.split()[1].split('_')
+        for deb in files:
+            name, version, _ = deb.split('_')
             check(packages[name]['Version'] == version, name+' '+version)
         for script in ('upgrade.py', 'trial.py', 'rollback_dkms.py', 'migrate.py'):
             check(data('usr/lib/k11c/'+script), script)
@@ -96,4 +101,4 @@ def verify(path):
         print("Static checks only. Real eMMC boot and device validation required.")
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]))
+    verify(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else "display-opp")
