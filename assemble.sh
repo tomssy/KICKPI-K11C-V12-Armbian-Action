@@ -22,6 +22,13 @@ dtb linux-dtb-vendor-rk35xx 1f3473fcc236a214687e5c730811f8a64ef582e1c2b4585c63b6
 headers linux-headers-vendor-rk35xx 0e77f95fef225c3ef08acb3d5093dd92d7c43aa23a5a371d736904190a95d580
 KERNEL
 cd framework
+# Debian upstream/1.7.0. Avoid a moving branch on the unavailable original host.
+rootfs=lib/functions/rootfs/rootfs-create.sh
+mmdebstrap=1a704a9dbdd06dcca05f265a3453324333ee181a
+sed -i -e "s|mmdebstrap_branch=\"branch:main\"|mmdebstrap_branch=\"commit:$mmdebstrap\"|" \
+       -e 's|https://gitlab.mister-muffin.de/josch/mmdebstrap|https://salsa.debian.org/debian/mmdebstrap.git|' "$rootfs"
+grep -F "mmdebstrap_branch=\"commit:$mmdebstrap\"" "$rootfs"
+grep -F 'fetch_from_repo "https://salsa.debian.org/debian/mmdebstrap.git"' "$rootfs"
 ./compile.sh build BOARD=kickpi-k11c-v12 BRANCH=vendor RELEASE=resolute BETA=no VENDOR=Armbian-unofficial \
   BUILD_MINIMAL=no BUILD_DESKTOP=yes DESKTOP_ENVIRONMENT=kde-plasma DESKTOP_TIER=mid \
   KERNEL_CONFIGURE=no COMPRESS_OUTPUTIMAGE=sha ROOTFS_TYPE=ext4
