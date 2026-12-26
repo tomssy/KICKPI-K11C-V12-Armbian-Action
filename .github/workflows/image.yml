@@ -6,8 +6,8 @@ name: K11C V12 stable production candidate
         description: V12 board DTB and matching BSP
         type: choice
         required: true
-        default: display-opp
-        options: [display-opp, factory]
+        default: fan-50
+        options: [fan-50, display-opp, factory]
   push:
     branches: [main]
     paths: ['.github/workflows/image.yml', 'assemble.sh', 'customize-image.sh', 'kickpi-k11c-v12.csc', 'finish.sh', 'bsp/**', 'bsp_profile.py', 'packaging/build.py']
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 330
     env:
-      DTB_PROFILE: ${{ inputs.dtb || 'display-opp' }}
+      DTB_PROFILE: ${{ inputs.dtb || 'fan-50' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:

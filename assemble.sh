@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 (cd vendor && sha256sum -c ../vendor.sha256)
-profile=${1:-display-opp}
+profile=${1:-fan-50}
 d=framework/userpatches
 mkdir -p "$d"/{config/boards,overlay}
 cp kickpi-k11c-v12.csc "$d/config/boards/"

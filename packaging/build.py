@@ -17,7 +17,7 @@ def stage(name, overlay):
     with tempfile.TemporaryDirectory() as tmp:
         for filename, expected in files.items():
             src = ROOT / 'bsp/0.1.1' / filename
-            if filename.endswith('_0.1.2_arm64.deb'):
+            if version != '0.1.1' and filename.endswith(f'_{version}_arm64.deb'):
                 src = Path(tmp) / filename
                 url = ('https://github.com/tomssy/KICKPI-K11C-V12-Armbian-Action/'
                        f'releases/download/k11c-bsp-{version}/{filename}')

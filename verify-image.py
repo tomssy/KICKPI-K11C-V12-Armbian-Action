@@ -4,7 +4,7 @@ import struct
 import sys
 import zlib
 from pathlib import Path
-from bsp_profile import FACTORY, profile
+from bsp_profile import DEFAULT_PROFILE, FACTORY, profile
 from dissect.extfs import ExtFS
 from dissect.util.stream import RangeStream
 
@@ -49,9 +49,15 @@ def verify(path, choice):
         dt = 'rockchip/rk3566-kickpi-k11c-v12.dtb'
         check(hashlib.sha256(data("boot/dtb-"+kernel+"/"+dt)).hexdigest() ==
               expected_dtb, "DTB")
-        if choice == 'display-opp':
+        if choice != 'factory':
             check(hashlib.sha256(data("usr/lib/k11c/factory/"+dt.split("/")[-1])).hexdigest() ==
                   FACTORY, "factory fallback")
+        for directory in ("/etc/systemd/system", "/usr/lib/systemd/system"):
+            check(not any(name.startswith("XQ_APP_Device_Maintenance_Service")
+                          for name in fs.get(directory).listdir()), "no maintenance units in " + directory)
+        has_app = ("XingQi_Cube" in fs.get("/opt").listdir() and
+                   "XQ_APP_Device_Maintenance_Service" in fs.get("/opt/XingQi_Cube").listdir())
+        check(not has_app, "no maintenance App installation")
         env = data("boot/armbianEnv.txt").decode().splitlines()
         check([line for line in env if line.startswith("fdtfile=")] == ["fdtfile="+dt], "fdtfile")
         check(data("usr/lib/k11c/dtb-xq-v1").strip() ==
@@ -101,4 +107,4 @@ def verify(path, choice):
         print("Static checks only. Real eMMC boot and device validation required.")
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else "display-opp")
+    verify(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else DEFAULT_PROFILE)

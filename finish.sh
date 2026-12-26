@@ -4,7 +4,7 @@ shopt -s nullglob
 files=(framework/output/images/*.img)
 (( ${#files[@]} == 1 ))
 mkdir output
-python3 -B bsp_profile.py "${1:-display-opp}" >output/profile.txt
+python3 -B bsp_profile.py "${1:-fan-50}" >output/profile.txt
 source output/profile.txt
 img=output/K11C-V12-26.11.0-trunk-Resolute-Plasma-6.1.172-BSP-${BSP_VERSION}-${DTB_PROFILE}.img
 mv "${files[0]}" "$img"
@@ -42,14 +42,29 @@ while read -r hash deb; do
     version=${version%_arm64.deb}
     grep -Fx "$name"$'\t'"$version" output/packages.txt
 done < "bsp/$BSP_VERSION/SHA256SUMS"
+for component in image dtb headers; do
+    grep -Fx "linux-$component-vendor-rk35xx"$'\t'26.11.6 output/packages.txt
+done
+echo "64c351e3c700503a5a841bdea282183039c6cebc2679a49009c2b1275eab0631  $mnt/boot/vmlinuz-6.1.172-vendor-rk35xx" | sha256sum -c -
+test ! -e "$mnt/opt/XingQi_Cube/XQ_APP_Device_Maintenance_Service"
+test -z "$(find "$mnt/etc/systemd/system" "$mnt/usr/lib/systemd/system" -name 'XQ_APP_Device_Maintenance_Service*' -print -quit)"
+echo 'PASS device maintenance App absent from image'
 f=rk3566-kickpi-k11c-v12.dtb
 echo "$DTB_SHA256  $mnt/boot/dtb-6.1.172-vendor-rk35xx/rockchip/$f" | sha256sum -c -
 echo "$DTB_SHA256  $mnt/usr/lib/k11c/$f" | sha256sum -c -
-if [[ $DTB_PROFILE == display-opp ]]; then
+if [[ $DTB_PROFILE != factory ]]; then
     echo "$FACTORY_SHA256  $mnt/usr/lib/k11c/factory/$f" | sha256sum -c -
 fi
 grep -Fx '../dtb-XQ/rk3566-kickpi-k11c-v12-XQ.dtb' "$mnt/usr/lib/k11c/dtb-xq-v1"
 grep -Fx 'fdtfile=rockchip/rk3566-kickpi-k11c-v12.dtb' "$mnt/boot/armbianEnv.txt"
+if [[ $DTB_PROFILE == fan-50 ]]; then
+    dtb=/boot/dtb/rockchip/$f
+    test "$(chroot "$mnt" fdtget -t s "$dtb" /gpio-fan compatible)" = gpio-fan
+    test "$(chroot "$mnt" fdtget -t s "$dtb" /leds/fan status)" = disabled
+    test "$(chroot "$mnt" fdtget -t u "$dtb" /thermal-zones/soc-thermal/trips/fan-50 temperature)" = 50000
+    echo 'PASS fan-50 GPIO fan binding and thermal trip'
+fi
+cp "$mnt/boot/armbianEnv.txt" output/boot-config.txt
 grep -Fx 'URIs: mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports' "$mnt/etc/apt/sources.list.d/ubuntu.sources"
 grep -Fx 'URIs: https://mirrors.cernet.edu.cn/armbian' "$mnt/etc/apt/sources.list.d/armbian.sources"
 test -x "$mnt/usr/sbin/k11c-upgrade"
@@ -65,4 +80,4 @@ cd output
 sha256sum *.img > SHA256SUMS
 zstd -T4 -5 --rm *.img
 zstd -t *.zst
-sha256sum *.zst packages.txt profile.txt >> SHA256SUMS
+sha256sum *.zst packages.txt profile.txt boot-config.txt >> SHA256SUMS
