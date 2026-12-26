@@ -25,9 +25,15 @@ dev=${loop}p1
 # on the final rootfs while keeping the runner's own mirrors unchanged.
 mount "$dev" "$mnt"
 sources="$mnt/etc/apt/sources.list.d"
+system_sources=("$sources/ubuntu.sources" "$sources/armbian.sources")
+for source in "${system_sources[@]}"; do
+    [[ -f $source && ! -L $source ]] || { printf 'Invalid system source: %s\n' "$source" >&2; exit 1; }
+done
 sed -i 's|^URIs:.*|URIs: mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports|' "$sources/ubuntu.sources"
 sed -i 's|^URIs:.*|URIs: https://mirrors.cernet.edu.cn/armbian|' "$sources/armbian.sources"
-sed -i 's|http://github.armbian.com/configng|https://github.armbian.com/configng|g' "$sources"/armbian*.sources
+sed -i 's|http://github.armbian.com/configng|https://github.armbian.com/configng|g' "$sources/armbian-config.sources"
+chown root:root "${system_sources[@]}"
+chmod 0644 "${system_sources[@]}"
 umount "$mnt"
 e2fsck -fn "$dev"
 mount -o ro,noload "$dev" "$mnt"
@@ -65,8 +71,13 @@ if [[ $DTB_PROFILE == fan-50 ]]; then
     echo 'PASS fan-50 GPIO fan binding and thermal trip'
 fi
 cp "$mnt/boot/armbianEnv.txt" output/boot-config.txt
-grep -Fx 'URIs: mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports' "$mnt/etc/apt/sources.list.d/ubuntu.sources"
-grep -Fx 'URIs: https://mirrors.cernet.edu.cn/armbian' "$mnt/etc/apt/sources.list.d/armbian.sources"
+for source in "${system_sources[@]}"; do
+    [[ -f $source && ! -L $source && $(stat -c '%u:%g %a' "$source") == '0:0 644' ]]
+    printf 'PASS %s regular root:root 0644\n' "${source##*/}"
+done
+test "$(grep '^URIs:' "$sources/ubuntu.sources")" = \
+    'URIs: mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports'
+test "$(grep '^URIs:' "$sources/armbian.sources")" = 'URIs: https://mirrors.cernet.edu.cn/armbian'
 test -x "$mnt/usr/sbin/k11c-upgrade"
 test -x "$mnt/usr/sbin/k11c-stock"
 test ! -e "$mnt/var/lib/k11c-upgrade/phase"

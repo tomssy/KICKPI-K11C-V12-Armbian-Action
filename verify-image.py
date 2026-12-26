@@ -1,5 +1,6 @@
 """Read-only K11C V12 image acceptance. Requires dissect.extfs==3.15."""
 import hashlib
+import stat
 import struct
 import sys
 import zlib
@@ -65,8 +66,15 @@ def verify(path, choice):
         check(data("usr/lib/k11c/"+dt.split("/")[-1]) == data("boot/dtb-"+kernel+"/"+dt), "BSP stock DTB")
         for source, uri in [("ubuntu", "mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports"),
                             ("armbian", "https://mirrors.cernet.edu.cn/armbian")]:
-            lines = data("etc/apt/sources.list.d/"+source+".sources").decode().splitlines()
-            check("URIs: "+uri in lines, source+" MirrorZ")
+            entry = fs.get("/etc/apt/sources.list.d/"+source+".sources")
+            inode = entry.inode
+            check(stat.S_ISREG(inode.i_mode) and stat.S_IMODE(inode.i_mode) == 0o644 and
+                  not any((inode.i_uid, inode.i_uid_high, inode.i_gid, inode.i_gid_high)),
+                  source+".sources regular root:root 0644")
+            with entry.open() as source_file:
+                lines = source_file.read().decode().splitlines()
+            check([line for line in lines if line.startswith("URIs:")] == ["URIs: "+uri],
+                  source+" MirrorZ")
         import uuid
         f.seek(start*512+1024+104)
         root_uuid = str(uuid.UUID(bytes=f.read(16)))
