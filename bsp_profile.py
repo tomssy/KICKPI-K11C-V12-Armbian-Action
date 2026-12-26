@@ -5,6 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FACTORY = '37145cdca4773fd77524099db5bad83c4966df55663c975cd646e534ae85ffde'
+# The pinned Armbian framework and the official APT endpoint ship this same keyring.
+ARMBIAN_KEYRING_SHA256 = '9d0ab1676008004f1ee0bfc0f99a6043544d8bb6df3d949f9bd30066246f9095'
 DEFAULT_PROFILE = 'fan-50'
 PROFILES = {
     'fan-50': ('0.1.3', '5888f6f63c322843747a9a74d65360439bbdc4db9b1175c2df692e23e24bda98',
@@ -36,3 +38,4 @@ if __name__ == '__main__':
     print('BSP_VERSION=' + version)
     print('DTB_SHA256=' + digest)
     print('FACTORY_SHA256=' + FACTORY)
+    print('ARMBIAN_KEYRING_SHA256=' + ARMBIAN_KEYRING_SHA256)

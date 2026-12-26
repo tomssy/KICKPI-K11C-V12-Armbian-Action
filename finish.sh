@@ -34,6 +34,11 @@ sed -i 's|^URIs:.*|URIs: https://mirrors.cernet.edu.cn/armbian|' "$sources/armbi
 sed -i 's|http://github.armbian.com/configng|https://github.armbian.com/configng|g' "$sources/armbian-config.sources"
 chown root:root "${system_sources[@]}"
 chmod 0644 "${system_sources[@]}"
+keyring=/usr/share/keyrings/armbian-archive-keyring.gpg
+[[ -f "$mnt$keyring" && ! -L "$mnt$keyring" && $(stat -c '%h' "$mnt$keyring") == 1 ]]
+echo "$ARMBIAN_KEYRING_SHA256  $mnt$keyring" | sha256sum -c -
+chown root:root "$mnt$keyring"
+chmod 0644 "$mnt$keyring"
 umount "$mnt"
 e2fsck -fn "$dev"
 mount -o ro,noload "$dev" "$mnt"
@@ -78,6 +83,13 @@ done
 test "$(grep '^URIs:' "$sources/ubuntu.sources")" = \
     'URIs: mirror+https://mirrors.cernet.edu.cn/api/apt/mirrorlist/ubuntu-ports'
 test "$(grep '^URIs:' "$sources/armbian.sources")" = 'URIs: https://mirrors.cernet.edu.cn/armbian'
+[[ -f "$mnt$keyring" && ! -L "$mnt$keyring" && $(stat -c '%u:%g %a %h' "$mnt$keyring") == '0:0 644 1' ]]
+echo "$ARMBIAN_KEYRING_SHA256  $mnt$keyring" | sha256sum -c -
+test "$(readlink "$mnt/usr/share/keyrings/armbian.gpg")" = armbian-archive-keyring.gpg
+for source in armbian armbian-config; do
+    test "$(grep '^Signed-By:' "$sources/$source.sources")" = "Signed-By: $keyring"
+done
+echo 'PASS Armbian keyring root:root 0644, compatibility link and per-source Signed-By'
 test -x "$mnt/usr/sbin/k11c-upgrade"
 test -x "$mnt/usr/sbin/k11c-stock"
 test ! -e "$mnt/var/lib/k11c-upgrade/phase"

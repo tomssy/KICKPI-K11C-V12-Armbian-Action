@@ -5,7 +5,7 @@ import struct
 import sys
 import zlib
 from pathlib import Path
-from bsp_profile import DEFAULT_PROFILE, FACTORY, profile
+from bsp_profile import ARMBIAN_KEYRING_SHA256, DEFAULT_PROFILE, FACTORY, profile
 from dissect.extfs import ExtFS
 from dissect.util.stream import RangeStream
 
@@ -75,6 +75,22 @@ def verify(path, choice):
                 lines = source_file.read().decode().splitlines()
             check([line for line in lines if line.startswith("URIs:")] == ["URIs: "+uri],
                   source+" MirrorZ")
+        keyring = "/usr/share/keyrings/armbian-archive-keyring.gpg"
+        entry = fs.get(keyring)
+        inode = entry.inode
+        check(stat.S_ISREG(inode.i_mode), "Armbian keyring regular file")
+        with entry.open() as keyring_file:
+            digest = hashlib.file_digest(keyring_file, "sha256").hexdigest()
+        check(digest == ARMBIAN_KEYRING_SHA256, "official Armbian keyring digest")
+        check(stat.S_IMODE(inode.i_mode) == 0o644 and inode.i_links_count == 1 and
+              not any((inode.i_uid, inode.i_uid_high, inode.i_gid, inode.i_gid_high)),
+              "Armbian keyring regular root:root 0644, one link")
+        check(fs.get("/usr/share/keyrings/armbian.gpg").link == "armbian-archive-keyring.gpg",
+              "Armbian keyring compatibility link")
+        for source in ("armbian", "armbian-config"):
+            lines = data("etc/apt/sources.list.d/"+source+".sources").decode().splitlines()
+            check([line for line in lines if line.startswith("Signed-By:")] == ["Signed-By: "+keyring],
+                  source+".sources Signed-By")
         import uuid
         f.seek(start*512+1024+104)
         root_uuid = str(uuid.UUID(bytes=f.read(16)))

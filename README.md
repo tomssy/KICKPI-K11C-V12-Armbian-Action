@@ -20,6 +20,8 @@ BSP 已正式发布，镜像为构建产物，未经烧写验证。单屏显示�
 
 固定 Armbian 官方 v26.11 提交，根文件系统构建使用 Debian [mmdebstrap upstream/1.7.0](https://salsa.debian.org/debian/mmdebstrap/-/commit/1a704a9dbdd06dcca05f265a3453324333ee181a)，替代原站浮动 main 分支。使用 BETA=no 和框架默认版本 26.11.0-trunk，保留 Armbian-unofficial 和社区板型。Ubuntu Ports 使用 CERNET MirrorZ 动态列表，Armbian 使用 CERNET 镜像，configng 使用官方 HTTPS stable 源。新镜像中的 ubuntu.sources 和 armbian.sources 均为 root:root 0644 普通文件。构建机独立选择下载源。
 
+Armbian 和 configng 源的 `Signed-By` 均指向 `/usr/share/keyrings/armbian-archive-keyring.gpg`。构建和离线核验固定框架附带的[官方密钥环](https://github.com/armbian/build/blob/9785444db509fd962d4588a518bfba08038b840e/config/armbian.key)的摘要，要求文件为 root:root 0644，并保留 `armbian.gpg` 兼容链接。密钥环只含当前 Armbian Repository Signing Key，主钥指纹为 `8CFA83D13EB2181EEF5843E41EB30FAF236099FE`。
+
 1. 原生 ARM64 Runner 从固定的 [Armbian 源码](https://github.com/armbian/build/tree/9785444db509fd962d4588a518bfba08038b840e) 制作 Ubuntu 26.04 KDE Plasma mid 环境。使用独立的 kickpi-k11c-v12 板型、rk35xx 家族与 vendor 分支。
 2. 以 SHA-256 校验 Armbian 官方 26.11.6 三件套，安装 6.1.172-vendor-rk35xx、V12 DTB、Maxio 和 SeekWave DKMS、无线固件、RK809 配置与内核钩子。为避免自动覆盖，测试版暂时 hold 内核三件套。按所选 BSP 安装八个 ARM64 DEB，校验摘要、包元数据和最终镜像安装版本。包含升级、试启动与回退服务。新装 172 没有本机 115 快照，不能直接回退到 115。Ubuntu 软件包与 Armbian 用户空间仍可更新。软件源和容器未完全冻结。
 3. 检查 GPT、单 ext4 分区、根 UUID、专用 DTB、内核及 initrd。输出带版本和 DTB 名的 .img.zst、packages.txt、配置和树摘要 profile.txt、从镜像提取的 boot-config.txt 及 SHA256SUMS。Actions 附件保留 7 天。先验证压缩包摘要，解压后再验证 IMG 摘要。可用 Python 及 dissect.extfs 3.15 执行 `python verify-image.py <path.img> [fan-50|display-opp|factory]`。
